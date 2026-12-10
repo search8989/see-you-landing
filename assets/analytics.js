@@ -35,6 +35,24 @@
     document.head.appendChild(s);
     gtag('js', new Date());
     gtag('config', GA, { anonymize_ip: true });
+    loadClarity();
+  }
+
+  // Microsoft Clarity — записи сесій і теплові карти.
+  // Викликається тільки з load(), тобто лише після згоди на аналітику:
+  // запис сесії без згоди був би гіршим порушенням, ніж лічильник GA.
+  // Проєкт той самий, що й у застосунку (app.see-you.app), щоб шлях
+  // людини з лендінгу в застосунок було видно в одному місці;
+  // у Clarity сторінки лендінгу відфільтровуються за адресою.
+  var CLARITY = 'y9lfhlxwpo';
+  function loadClarity() {
+    try {
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', CLARITY);
+    } catch (e) {}
   }
 
   // ── події (працюють лише після згоди) ───────────────────────────────
