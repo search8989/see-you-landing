@@ -64,6 +64,60 @@
   }
   window.syTrack = track;
 
+  // ── джерело залучення ─────────────────────────────────────────────
+  // Лендінг і застосунок для браузера — різні сайти. Коли людина тисне «Створити
+  // запит», застосунок бачить лише «прийшов із see-you.app», а справжнє джерело
+  // (пошук, реклама, посилання в месенджері) губиться саме тут. Тому дописуємо
+  // його до посилань на застосунок, а той зберігає разом із реєстрацією.
+  //
+  // Без згоди нічого не зберігаємо: передаємо лише те, що видно на поточній
+  // сторінці. Зі згодою — памʼятаємо перший дотик у межах вкладки, щоб він
+  // пережив переходи між сторінками лендінгу.
+  var TOUCH_KEY = 'sy_touch';
+  var pageTouch = (function () {
+    var src = '', med = '', cmp = '', ref = '';
+    try {
+      var q = new URLSearchParams(location.search);
+      src = q.get('utm_source') || '';
+      med = q.get('utm_medium') || '';
+      cmp = q.get('utm_campaign') || '';
+    } catch (e) {}
+    try {
+      if (document.referrer) {
+        var host = new URL(document.referrer).hostname;
+        if (host !== location.hostname) ref = host;
+      }
+    } catch (e) {}
+    return { src: src, med: med, cmp: cmp, ref: ref, lp: location.pathname };
+  })();
+
+  function currentTouch() {
+    if (read() !== 'granted') return pageTouch;
+    try {
+      var saved = sessionStorage.getItem(TOUCH_KEY);
+      if (saved) return JSON.parse(saved);
+      sessionStorage.setItem(TOUCH_KEY, JSON.stringify(pageTouch));
+    } catch (e) {}
+    return pageTouch;
+  }
+  currentTouch();
+
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (!a) return;
+    if ((a.getAttribute('href') || '').indexOf(APP) === -1) return;
+    try {
+      var t = currentTouch();
+      var u = new URL(a.href);
+      if (t.src) u.searchParams.set('sy_src', String(t.src).slice(0, 120));
+      if (t.med) u.searchParams.set('sy_med', String(t.med).slice(0, 60));
+      if (t.cmp) u.searchParams.set('sy_cmp', String(t.cmp).slice(0, 120));
+      if (t.ref) u.searchParams.set('sy_ref', String(t.ref).slice(0, 300));
+      if (t.lp) u.searchParams.set('sy_lp', String(t.lp).slice(0, 300));
+      a.href = u.toString();
+    } catch (e) {}
+  }, true);
+
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest ? e.target.closest('a,button') : null;
     if (!a) return;
