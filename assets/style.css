@@ -1480,3 +1480,123 @@ html { scroll-behavior: smooth; }
 @media (max-width: 999px) and (prefers-reduced-motion: reduce) {
   .hero-phone .shot.s2, .hero-phone .shot.s3 { animation: none; }
 }
+
+/* ═════════════════════════════════════════════════════════════════════
+   Шліфування 31.12.2026 — зручність і вигляд на всіх екранах.
+
+   Тексти сторінок не змінювались: лише відступи, вирівнювання, контраст
+   і поведінка. Блок стоїть у кінці файлу навмисно — він перекриває
+   правила вище, не переписуючи їх.
+   ═════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Якірні переходи («Як працює», «Категорії») ───────────────────────
+   Відступ під шапку рахувався двічі: scroll-padding на html і
+   scroll-margin на кожному [id]. Розділ зупинявся на 166 px нижче верху,
+   а над ним визирав хвіст попереднього. Лишаємо один відступ — на html:
+   він же не дає шапці закривати елемент, на який перейшли клавіатурою. */
+:target, [id] { scroll-margin-top: 0; }
+/* У розділу є власний верхній відступ, тож його край ховаємо під шапку:
+   заголовок опиняється одразу під нею, а не посеред екрана. */
+main section[id]:not(.map-section) { scroll-margin-top: -40px; }
+
+/* ── 2. Контраст ──────────────────────────────────────────────────────────
+   Службовий текст (підвал, підписи карток) мав 3,3:1 проти потрібних
+   4,5:1; білий напис на кнопках — 4,43:1. Кнопка під курсором тепер
+   темнішає, а не світлішає: світліший відтінок давав 3,8:1. */
+:root { --dim: #7F899B; --accent: #3B68FA; --accent-hi: #3560F0; }
+.region-tab.is-active { color: #fff; }
+.example-badge, .badge { font-size: 11.5px; }
+
+/* ── 3. Переноси рядків ───────────────────────────────────────────────────
+   Ручний розрив у рамці героя на 1920 px і на планшеті давав три рвані
+   рядки. Браузер урівноважує рядки сам і не лишає слово-сироту. */
+.hero-panel .br-desk { display: none; }
+.hero-panel, .hero-sub, .section-head p { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* ── 4. Фокус з клавіатури не змінює форму елемента ──────────────────────── */
+.btn:focus-visible, .cta-big:focus-visible, .sticky-cta a:focus-visible { border-radius: 12px; }
+.cat:focus-visible, .example-card:focus-visible { border-radius: var(--r-lg); }
+.nav-links a:focus-visible, .nav-burger:focus-visible { border-radius: var(--r-sm); }
+
+/* ── 5. Розділи: одна вісь ────────────────────────────────────────────────
+   Заголовок розділу стояв по центру, а текст і списки під ним — від
+   лівого краю, і праві 40 % екрана лишались порожніми. Тепер текстова
+   колонка має одну ширину і стоїть під заголовком. */
+section > .container > p, section > .container > ul:not(.steps), section > .container > ol:not(.steps), section > .container > .faq, section > .container > .note, section > .container > .note-box, section > .container > .info-box, section > .container > .price-box, section > .container > .free-box, section > .container > .warn-box, section > .container > .slogan-box, section > .container > .resort-block, section > .container > .example-box { max-width: 740px; margin-inline: auto; }
+section > .container > .hero-ctas { justify-content: center; }
+
+/* ── 6. Внутрішні сторінки: герой по центру ───────────────────────────────
+   Праворуч від тексту там нічого немає, тож ліве вирівнювання лишало
+   пів екрана порожнім. Головної не стосується — там поруч телефон. */
+@media (min-width: 1000px) {
+  body:not(.page-home) .hero > .container { text-align: center; }
+  body:not(.page-home) .hero > .container > * { margin-inline: auto; max-width: 820px; }
+  body:not(.page-home) .hero > .container > .hero-sub, body:not(.page-home) .hero > .container > h1 + p { max-width: 62ch; }
+  body:not(.page-home) .hero-ctas, body:not(.page-home) .hero-trust, body:not(.page-home) .hero .crumbs, body:not(.page-home) .hero .subs { justify-content: center; }
+  body:not(.page-home) .hero-trust { align-items: center; }
+}
+@media (min-width: 1000px) and (max-height: 620px) { body:not(.page-home) .hero > .container > .hero-sub { max-width: 78ch; } }
+
+/* ── 7. Низькі вікна на ПК (масштаб 125–150 %) ────────────────────────────
+   Розділи щільніші: заголовок і перший ряд блоків уміщаються в екран. */
+@media (min-width: 900px) and (max-height: 720px) {
+  section { padding-block: 60px; }
+  .section-head { margin-bottom: 30px; }
+  h2 { font-size: clamp(26px, 3vw, 34px); }
+  .section-head p { font-size: 16.5px; }
+}
+
+/* ── 8. Широкі екрани ─────────────────────────────────────────────────────
+   На 1920 px текст героя був затиснутий між краєм і телефоном у 630 px.
+   Контейнер ширший, заголовок головної росте разом з екраном. */
+@media (min-width: 1500px) {
+  .container, .hero:not(:has(> .container)) > *, .wrap-main > h1, .wrap-main > h2, .wrap-main > p, .wrap-main > ul, .wrap-main > ol, .wrap-main > table { max-width: 1240px; }
+  .cta-final > .container { max-width: 1200px; }
+  .page-home .hero-title { font-size: clamp(40px, min(4.3vw, 8.5vh), 70px); }
+}
+
+/* ── 9. Банер згоди на ПК: смуга внизу ────────────────────────────────────
+   Картка посеред екрана закривала кнопки «Замовити» й «Заробити» —
+   перше, що бачить новий відвідувач. */
+@media (min-width: 900px) {
+  .sy-consent { left: 0; right: 0; bottom: 0; max-width: none; margin: 0; border-radius: 0; border-width: 1px 0 0; padding: 12px max(20px, calc((100vw - 1140px) / 2 + 20px)); display: flex; align-items: center; gap: 24px; font-size: 14px; line-height: 1.5; background: rgba(23, 27, 35, .96); backdrop-filter: blur(14px); box-shadow: 0 -18px 40px -30px rgba(0, 0, 0, .9); }
+  .sy-consent p { margin: 0; flex: 1; max-width: 78ch; }
+  .sy-consent div { flex: none; flex-wrap: nowrap; margin-left: auto; }
+  .sy-consent button { padding: 9px 18px; white-space: nowrap; }
+}
+
+/* ── 10. Телефон: підвал ──────────────────────────────────────────────────
+   Останній рядок ховався під нижньою панеллю; посилання стали вищими,
+   щоб у них було зручно влучати пальцем. */
+@media (max-width: 899px) {
+  body:has(.sticky-cta) .site-footer { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .footer-col ul { gap: 2px; }
+  .footer-col a { display: inline-block; padding: 8px 0; }
+}
+
+/* ── 11. Кнопка всередині розділу і старі міські сторінки ───────────────── */
+section > .container > div:not([class]) { text-align: center; }
+section.container > h2 { text-align: center; margin-inline: auto; }
+section.container > p, section.container > ul { max-width: 740px; margin-inline: auto; }
+
+/* ── 12. Банер згоди на телефоні ──────────────────────────────────────────
+   Компактніший, а на сторінках без нижньої панелі стоїть при самому
+   краї: раніше він висів на 78 px вище й закривав текст першого екрана. */
+@media (max-width: 899px) {
+  .sy-consent { left: 10px; right: 10px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; }
+  .sy-consent p { margin-bottom: 12px; }
+  .sy-consent div { flex-wrap: nowrap; }
+  .sy-consent button { flex: 1; padding: 11px 10px; }
+  body:not(:has(.sticky-cta)) .sy-consent { bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+
+/* ── 13. Дрібниці, які відрізняють доглянутий сайт ────────────────────────
+   Темні смуги прокручування замість світлих на темній сторінці; текст не
+   роздувається на iPhone в альбомній орієнтації; немає сірого спалаху
+   під пальцем; розмиття під шапкою працює і в Safari до 18-ї версії. */
+:root { color-scheme: dark; scrollbar-color: #323946 #0E1116; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+a, button, summary { touch-action: manipulation; }
+.nav { -webkit-backdrop-filter: blur(16px) saturate(140%); }
+.sticky-cta { -webkit-backdrop-filter: blur(12px); }
