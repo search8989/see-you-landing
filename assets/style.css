@@ -1600,3 +1600,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highl
 a, button, summary { touch-action: manipulation; }
 .nav { -webkit-backdrop-filter: blur(16px) saturate(140%); }
 .sticky-cta { -webkit-backdrop-filter: blur(12px); }
+
+/* ── 14. Телефон: рядки довіри під кнопками ───────────────────────────────
+   Довгий рядок ставав на всю ширину з крапкою біля краю, короткий —
+   по центру. Тепер це один список із рівним лівим краєм. */
+@media (max-width: 759px) {
+  .hero-trust { align-items: flex-start; width: fit-content; max-width: 100%; margin-inline: auto; }
+  .hero-trust span { text-align: left; }
+}
