@@ -1608,3 +1608,8 @@ a, button, summary { touch-action: manipulation; }
   .hero-trust { align-items: flex-start; width: fit-content; max-width: 100%; margin-inline: auto; }
   .hero-trust span { text-align: left; }
 }
+
+/* Довгий підпис кнопки на телефоні переноситься на другий рядок, а не вилазить за її край. */
+@media (max-width: 480px) {
+  .btn { white-space: normal; text-align: center; }
+}
