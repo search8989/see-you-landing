@@ -1,4 +1,4 @@
-/* SEE YOU — Google Analytics 4 з попередньою згодою.
+/* SEE YOU — Google Analytics 4 і Microsoft Clarity з попередньою згодою.
    До згоди GA не завантажується і жодних аналітичних cookies не ставить
    (Consent Mode v2: усе denied за замовчуванням). Це вимога GDPR та ePrivacy
    для відвідувачів з ЄС і водночас безпечний варіант для України.
@@ -52,6 +52,10 @@
         t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
         y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
       })(window, document, 'clarity', 'script', CLARITY);
+      // Clarity кажемо те саме, що й GA: аналітика дозволена, реклама ні.
+      // Відвідувачам з ЄС без такого сигналу Clarity cookies не ставить
+      // і сеанси записує в урізаному вигляді.
+      window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
     } catch (e) {}
   }
 
@@ -153,10 +157,12 @@
       // вимикаємо збір і прибираємо його cookies — не лише ховаємо банер.
       gtag('consent', 'update', { analytics_storage: 'denied' });
       window['ga-disable-' + GA] = true;
+      // Clarity теж: відкликаємо згоду, а нижче прибираємо і його cookies.
+      try { if (window.clarity) window.clarity('consent', false); } catch (e) {}
       try {
         document.cookie.split(';').forEach(function (c) {
           var n = c.split('=')[0].trim();
-          if (n.indexOf('_ga') === 0) {
+          if (n.indexOf('_ga') === 0 || n === '_clck' || n === '_clsk') {
             document.cookie = n + '=; Max-Age=0; path=/';
             document.cookie = n + '=; Max-Age=0; path=/; domain=.' + location.hostname.replace(/^www\./, '');
           }
@@ -164,6 +170,9 @@
       } catch (e) {}
     }
     if (box) { box.remove(); box = null; }
+    // Якщо скрипти аналітики в цій вкладці вже працюють, перезавантажуємо сторінку:
+    // після цього вони просто не підключаться, бо вибір «ні» уже збережено.
+    if (!ok && loaded) setTimeout(function () { location.reload(); }, 300);
   }
 
   function banner() {
@@ -173,8 +182,9 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Згода на аналітику');
     box.innerHTML =
-      '<p>Ми хочемо розуміти, які сторінки корисні, і для цього вмикаємо Google Analytics. ' +
-      'Без вашої згоди аналітика не працює й аналітичні cookies не встановлюються. ' +
+      '<p>Ми хочемо розуміти, які сторінки корисні, а де людям незручно. Для цього вмикаємо ' +
+      'Google Analytics і запис сеансів Microsoft Clarity. ' +
+      'Без вашої згоди вони не працюють і cookies не ставлять. ' +
       '<a href="/privacy">Політика конфіденційності</a></p>' +
       '<div><button type="button" class="ok">Прийняти</button>' +
       '<button type="button" class="no">Лише необхідні</button></div>';
