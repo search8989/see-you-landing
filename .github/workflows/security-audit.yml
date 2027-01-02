@@ -1,0 +1,136 @@
+# Перевірка безпеки: ключі в історії коду.
+#
+# Запуск: вручну (Actions → Security audit → Run workflow) і щопонеділка.
+# Нічого не змінює і нікуди не пише — лише друкує звіт у журнал запуску.
+# Значення знайдених ключів у журнал не потрапляють: перші 4 символи і довжина.
+name: Security audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "51 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Keys in history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan every version of every file
+        run: |
+          cat > /tmp/scan_history.py <<'PYEOF'
+          """Пошук ключів і паролів у ВСІЙ історії репозиторію (кожна версія кожного файла).
+
+          Значення знайденого не друкуються: лише перші 4 символи і довжина.
+          """
+          import collections
+          import re
+          import subprocess
+          import sys
+
+          MAX_BYTES = 1_500_000
+          SKIP_PATH = re.compile(
+              r"(^|/)node_modules/|package-lock\.json$|\.lock$|"
+              r"\.(png|jpe?g|gif|webp|ico|ttf|otf|woff2?|mp4|mov|pdf|zip|gz|aab|apk|b64)$",
+              re.I,
+          )
+          RISKY_NAME = re.compile(
+              r"(^|/)\.env($|\.(?!example))|\.(pem|p8|p12|pfx|jks|keystore|key|sqlite3?|db|dump|bak)$|"
+              r"service.?account.*\.json$|credentials.*\.json$|id_rsa",
+              re.I,
+          )
+          PLACEHOLDER = re.compile(
+              rb"\$\{|\{\{|<|>|your|example|change|xxxx|\*\*\*\*|secrets\.|process\.env|os\.getenv|"
+              rb"settings\.|placeholder|dummy|ci-only|test-key|not-a-real|user:pass|localhost",
+              re.I,
+          )
+          PATTERNS = [
+              ("приватний ключ", re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/=\s\\]{120,}")),
+              ("ключ Resend", re.compile(rb"\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{16,}\b")),
+              ("ключ Google", re.compile(rb"AIza[0-9A-Za-z_\-]{35}")),
+              ("токен JWT", re.compile(rb"eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,}")),
+              ("токен GitHub", re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{50,}\b")),
+              ("ключ AWS", re.compile(rb"\bAKIA[0-9A-Z]{16}\b")),
+              ("ключ Stripe", re.compile(rb"\b[sr]k_(?:live|test)_[0-9a-zA-Z]{20,}\b")),
+              ("токен Telegram", re.compile(rb"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
+              ("адреса бази з паролем", re.compile(rb"postgres(?:ql)?(?:\+\w+)?://[^\s:@/'\"]+:([^\s:@/'\"]{6,})@[^\s/'\"]+")),
+              ("адреса з логіном і паролем", re.compile(rb"https?://[^\s:@/'\"]{2,}:([^\s:@/'\"]{6,})@[A-Za-z0-9.-]+")),
+              ("ключ пісочниці LiqPay", re.compile(rb"\bsandbox_[A-Za-z0-9]{10,}\b")),
+              ("сервісний акаунт Google", re.compile(rb"\"type\"\s*:\s*\"service_account\"")),
+              ("присвоєння секрету", re.compile(rb"(?i)\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PASSPHRASE|PRIVATE_KEY|CRON_KEY)[A-Z0-9_]*\b[\"']?\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']")),
+          ]
+
+
+          def git(*args: str) -> bytes:
+              return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+
+
+          def mask(value: bytes) -> str:
+              text = value.decode("utf-8", "replace")
+              return f"{text[:4]}…(довжина {len(text)})"
+
+
+          def main() -> int:
+              commits = len(git("rev-list", "--all").split())
+              head_blobs = {
+                  line.split()[2]
+                  for line in git("ls-tree", "-r", "HEAD").decode("utf-8", "replace").splitlines()
+                  if line
+              }
+              paths = {}
+              for line in git("rev-list", "--all", "--objects").decode("utf-8", "replace").splitlines():
+                  sha, _, path = line.partition(" ")
+                  if path and sha not in paths:
+                      paths[sha] = path
+
+              risky = sorted({p for p in paths.values() if RISKY_NAME.search(p)})
+              found = collections.OrderedDict()
+              scanned = 0
+              for sha, path in paths.items():
+                  if SKIP_PATH.search(path):
+                      continue
+                  try:
+                      if git("cat-file", "-t", sha).strip() != b"blob":
+                          continue
+                      if int(git("cat-file", "-s", sha)) > MAX_BYTES:
+                          continue
+                      data = git("cat-file", "blob", sha)
+                  except subprocess.CalledProcessError:
+                      continue
+                  scanned += 1
+                  for name, pattern in PATTERNS:
+                      for match in pattern.finditer(data):
+                          value = match.group(1) if match.groups() else match.group(0)
+                          if PLACEHOLDER.search(value) or PLACEHOLDER.search(match.group(0)[:80]):
+                              continue
+                          entry = found.setdefault((name, value), {"paths": [], "now": False})
+                          if path not in entry["paths"]:
+                              entry["paths"].append(path)
+                          if sha in head_blobs:
+                              entry["now"] = True
+
+              print(f"Комітів в історії: {commits}. Перевірено версій файлів: {scanned}.")
+              print()
+              print("ФАЙЛИ З ПІДОЗРІЛИМИ НАЗВАМИ (будь-коли в історії):")
+              for path in risky:
+                  print("  -", path)
+              if not risky:
+                  print("  немає")
+              print()
+              print(f"ЗНАХІДКИ: {len(found)}")
+              for (name, value), entry in found.items():
+                  where = "ЗАРАЗ У КОДІ" if entry["now"] else "лише в історії"
+                  shown = ", ".join(entry["paths"][:3]) + (f" (+{len(entry['paths']) - 3})" if len(entry["paths"]) > 3 else "")
+                  print(f"  [{name}] {mask(value)} | {where} | {shown}")
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          PYEOF
+          python3 /tmp/scan_history.py
