@@ -9,6 +9,14 @@
   var KEY = 'sy_consent';           // "granted" | "denied"
   var APP = 'app.see-you.app';
 
+  // Свої заходи не рахуємо. Коли у вебверсію входить адміністратор, вона ставить
+  // службову позначку sy_staff (cookie на .see-you.app). На такому пристрої аналітика
+  // тут не вмикається і банер сам не зʼявляється. Людям ззовні позначку не ставимо.
+  function isStaff() {
+    try { return document.cookie.split(';').some(function (c) { return c.trim() === 'sy_staff=1'; }); }
+    catch (e) { return false; }
+  }
+
   function read() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
 
@@ -27,7 +35,7 @@
 
   var loaded = false;
   function load() {
-    if (loaded) return;
+    if (loaded || isStaff()) return;
     loaded = true;
     var s = document.createElement('script');
     s.async = true;
@@ -202,6 +210,7 @@
   });
 
   function start() {
+    if (isStaff()) return;
     var saved = read();
     if (saved === 'granted') {
       gtag('consent', 'update', { analytics_storage: 'granted' });
